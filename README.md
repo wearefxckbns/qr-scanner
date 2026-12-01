@@ -2,7 +2,7 @@
 
 Native QR scanner built with React Native + TypeScript, a Kotlin Android bridge, a Swift iOS bridge, and a Rust core.
 
-v1.1.5
+v1.1.7
 
 ## Features
 

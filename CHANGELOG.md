@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.7
+
+- Fixed CCCD expiry-date derivation from the QR code so the BAC/PACE key
+  uses the correct expiry date instead of the date of birth.
+
 ## 1.1.6
 
 - Removed the camera permission screen; the app now only shows the system

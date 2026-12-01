@@ -75,12 +75,27 @@ export default function App() {
     const issue = parts[6].replace(/\D/g, '');
     let expiry = '';
     if (dob && issue.length === 8) {
-      const birthYear = Number(dob.slice(0, 2)) + 2000;
-      const issueYear = Number(issue.slice(4));
+      const birthYear = Number(dob.slice(0, 4));
+      const birthMonth = Number(dob.slice(4, 6));
+      const birthDay = Number(dob.slice(6, 8));
+      const issueDate = new Date(
+        Number(issue.slice(4)),
+        Number(issue.slice(2, 4)) - 1,
+        Number(issue.slice(0, 2)),
+      );
       for (const milestone of [25, 40, 60]) {
-        const expiryYear = birthYear + milestone;
-        if (expiryYear > issueYear) {
-          expiry = `${String(expiryYear).slice(2)}${dob.slice(2)}`;
+        const milestoneDate = new Date(
+          birthYear + milestone,
+          birthMonth - 1,
+          birthDay,
+        );
+        const twoYearsBefore = new Date(
+          birthYear + milestone - 2,
+          birthMonth - 1,
+          birthDay,
+        );
+        if (issueDate < twoYearsBefore) {
+          expiry = `${String(birthYear + milestone).slice(2)}${dob.slice(4)}`;
           break;
         }
       }
