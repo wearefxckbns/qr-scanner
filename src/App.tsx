@@ -5,6 +5,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   Vibration,
   View,
 } from 'react-native';
@@ -20,6 +21,7 @@ import {
 } from 'react-native-vision-camera';
 import GlassCard from './components/GlassCard';
 import {parseQrPayload, scanImageForCode} from './services/qrCore';
+import {readNfcCard, type NfcCardResult} from './services/nfc';
 import type {QrPayload} from './types';
 
 const TYPE_LABELS: Record<QrPayload['type'], string> = {
@@ -46,6 +48,12 @@ export default function App() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [current, setCurrent] = useState<QrPayload | null>(null);
+  const [nfcOpen, setNfcOpen] = useState(false);
+  const [nfcDocNumber, setNfcDocNumber] = useState('');
+  const [nfcDob, setNfcDob] = useState('');
+  const [nfcExpiry, setNfcExpiry] = useState('');
+  const [nfcStatus, setNfcStatus] = useState<string | null>(null);
+  const [nfcResult, setNfcResult] = useState<NfcCardResult | null>(null);
   const lastScanRef = useRef<{value: string; at: number}>({value: '', at: 0});
 
   useEffect(() => {
@@ -151,6 +159,31 @@ export default function App() {
       setNotice('Could not take a photo.');
     }
   }, [scanImage]);
+
+  const readNfc = useCallback(async () => {
+    const toMrzDate = (value: string) => {
+      const digits = value.replace(/\D/g, '');
+      if (digits.length === 8) {
+        return digits.slice(4) + digits.slice(2, 4) + digits.slice(0, 2);
+      }
+      return digits;
+    };
+    setNfcResult(null);
+    setNfcStatus('Chạm CCCD vào mặt sau điện thoại...');
+    try {
+      const result = await readNfcCard(
+        nfcDocNumber.trim(),
+        toMrzDate(nfcDob),
+        toMrzDate(nfcExpiry),
+      );
+      setNfcResult(result);
+      setNfcStatus('Đọc NFC xong.');
+    } catch (error) {
+      setNfcStatus(
+        error instanceof Error ? error.message : 'Không đọc được NFC.',
+      );
+    }
+  }, [nfcDocNumber, nfcDob, nfcExpiry]);
 
   const openCurrent = useCallback(async () => {
     if (!current) {
@@ -273,6 +306,50 @@ export default function App() {
         </GlassCard>
       ) : null}
 
+      {nfcOpen ? (
+        <GlassCard style={styles.nfcCard}>
+          <View style={styles.resultHeader}>
+            <Text style={styles.typeLabel}>NFC CCCD</Text>
+            <Pressable onPress={() => setNfcOpen(false)}>
+              <Text style={styles.closeText}>✕</Text>
+            </Pressable>
+          </View>
+          <TextInput
+            style={styles.nfcInput}
+            value={nfcDocNumber}
+            onChangeText={setNfcDocNumber}
+            placeholder="Số CCCD"
+            placeholderTextColor="rgba(255,255,255,0.55)"
+            keyboardType="number-pad"
+          />
+          <TextInput
+            style={styles.nfcInput}
+            value={nfcDob}
+            onChangeText={setNfcDob}
+            placeholder="Ngày sinh DD/MM/YYYY"
+            placeholderTextColor="rgba(255,255,255,0.55)"
+            keyboardType="number-pad"
+          />
+          <TextInput
+            style={styles.nfcInput}
+            value={nfcExpiry}
+            onChangeText={setNfcExpiry}
+            placeholder="Ngày hết hạn DD/MM/YYYY"
+            placeholderTextColor="rgba(255,255,255,0.55)"
+            keyboardType="number-pad"
+          />
+          <Pressable style={styles.glassButton} onPress={() => void readNfc()}>
+            <Text style={styles.glassButtonText}>Đọc NFC</Text>
+          </Pressable>
+          {nfcStatus ? <Text style={styles.muted}>{nfcStatus}</Text> : null}
+          {nfcResult ? (
+            <Text style={styles.fieldText} selectable>
+              {JSON.stringify(nfcResult, null, 2)}
+            </Text>
+          ) : null}
+        </GlassCard>
+      ) : null}
+
       <View style={styles.bottomBar}>
         <Pressable style={styles.iconButton} onPress={() => void pickFromGallery()}>
           <Text style={styles.iconText}>🖼</Text>
@@ -280,7 +357,11 @@ export default function App() {
         <Pressable style={styles.shutterButton} onPress={() => void capturePhoto()}>
           <View style={styles.shutterInner} />
         </Pressable>
-        <View style={styles.iconSpacer} />
+        <Pressable
+          style={[styles.iconButton, nfcOpen && styles.iconButtonActive]}
+          onPress={() => setNfcOpen(previous => !previous)}>
+          <Text style={styles.iconText}>NFC</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -415,6 +496,22 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 140,
+  },
+  nfcCard: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 140,
+    gap: 8,
+  },
+  nfcInput: {
+    color: '#ffffff',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.32)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
   },
   resultCard: {
     position: 'absolute',

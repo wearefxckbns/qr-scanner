@@ -9,7 +9,7 @@ class QrCorePackage : ReactPackage {
 
     override fun createNativeModules(
         reactContext: ReactApplicationContext,
-    ): List<NativeModule> = listOf(QrCoreModule(reactContext))
+    ): List<NativeModule> = listOf(QrCoreModule(reactContext), NfcModule(reactContext))
 
     override fun createViewManagers(
         reactContext: ReactApplicationContext,
