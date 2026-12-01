@@ -8,6 +8,18 @@ on:
       - '**/*.md'
       - 'docs/**'
       - 'LICENSE*'
+      - 'NOTICE*'
+      - 'CHANGELOG*'
+      - 'AUTHORS*'
+      - 'CONTRIBUTORS*'
+      - 'CODEOWNERS'
+      - '.github/CODEOWNERS'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE*'
+      - '.github/FUNDING.yml'
+      - '.gitignore'
+      - '.gitattributes'
+      - '.editorconfig'
 
 jobs:
   android:
