@@ -2,12 +2,15 @@
 
 Native QR scanner built with React Native + TypeScript, a Kotlin Android bridge, a Swift iOS bridge, and a Rust core.
 
-v1.0.2
+v1.1.5
 
 ## Features
 
-- Camera scanning for QR codes and common barcodes
+- Camera scanning for QR codes and common barcodes with ML Kit and ZXing
 - Payload parsing in Rust: URL, Wi-Fi, vCard, geo, phone, SMS, email, EMVCo payment, and text
+- NFC background scanning: the reader runs silently while the app is open, with no NFC button; tap a CCCD card to read it
+- CCCD chip reading with PACE (ECDH generic mapping) and BAC fallback, reading EF.COM, DG1, DG2, and EF.SOD; the MRZ data needed to open the chip is captured automatically from the CCCD QR code
+- Android 10 (API 29) or newer
 - Liquid Glass interface with blur, translucency, highlights, and shadows
 - Torch toggle, copy/open actions, and local scan history
 
