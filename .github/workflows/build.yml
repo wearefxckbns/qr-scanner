@@ -20,6 +20,9 @@ on:
       - '.gitignore'
       - '.gitattributes'
       - '.editorconfig'
+      - '.vscode/**'
+      - '.idea/**'
+      - 'fastlane/**'
 
 jobs:
   android:
