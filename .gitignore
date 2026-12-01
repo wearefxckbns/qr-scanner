@@ -1,0 +1,10 @@
+node_modules/
+android/app/build/
+android/build/
+android/.gradle/
+android/app/src/main/jniLibs/
+ios/Pods/
+ios/build/
+rust/qr-core/target/
+*.apk
+*.aab
