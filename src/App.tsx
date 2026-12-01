@@ -247,49 +247,23 @@ export default function App() {
     }
   }, [current]);
 
-  if (!hasPermission) {
-    return (
-      <View style={styles.centered}>
-        <StatusBar barStyle="light-content" />
-        <GlassCard style={styles.permissionCard}>
-          <Text style={styles.title}>Camera permission needed</Text>
-          <Text style={styles.muted}>
-            QR Scanner needs the camera to scan codes.
-          </Text>
-          <Pressable
-            style={styles.glassButton}
-            onPress={() => void requestPermission()}>
-            <Text style={styles.glassButtonText}>Allow camera</Text>
-          </Pressable>
-        </GlassCard>
-      </View>
-    );
-  }
-
-  if (!device) {
-    return (
-      <View style={styles.centered}>
-        <StatusBar barStyle="light-content" />
-        <Text style={styles.muted}>No camera found on this device.</Text>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-      <Camera
-        ref={cameraRef}
-        style={StyleSheet.absoluteFill}
-        device={device}
-        format={format}
-        isActive
-        photo
-        torch={torch ? 'on' : 'off'}
-        codeScanner={codeScanner}
-        onInitialized={() => setCameraError(null)}
-        onError={error => setCameraError(error.message)}
-      />
+      {hasPermission && device ? (
+        <Camera
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          device={device}
+          format={format}
+          isActive
+          photo
+          torch={torch ? 'on' : 'off'}
+          codeScanner={codeScanner}
+          onInitialized={() => setCameraError(null)}
+          onError={error => setCameraError(error.message)}
+        />
+      ) : null}
       {cameraError ? (
         <GlassCard style={styles.errorCard}>
           <Text style={styles.typeLabel}>Camera error</Text>
