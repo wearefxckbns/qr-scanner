@@ -1,5 +1,5 @@
 QR Scanner
-Copyright (c) 2026 imnotdeveloper0102
+Copyright (c) 2026 wearefxckbns
 
 QR Scanner is a native QR scanner built with React Native and TypeScript,
 a Kotlin Android bridge, a Swift iOS bridge, and a Rust core. It scans QR
