@@ -21,6 +21,7 @@ export interface NfcCardResult {
   uid?: string;
   techs?: string;
   emrtd?: boolean;
+  auth?: string;
   paceOids?: string;
   com?: string;
   dg1Mrz?: string;

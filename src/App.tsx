@@ -5,7 +5,6 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   Vibration,
   View,
 } from 'react-native';
@@ -21,7 +20,7 @@ import {
 } from 'react-native-vision-camera';
 import GlassCard from './components/GlassCard';
 import {parseQrPayload, scanImageForCode} from './services/qrCore';
-import {readNfcCard, type NfcCardResult} from './services/nfc';
+import {getNfcAvailability, readNfcCard} from './services/nfc';
 import type {QrPayload} from './types';
 
 const TYPE_LABELS: Record<QrPayload['type'], string> = {
@@ -48,13 +47,12 @@ export default function App() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [current, setCurrent] = useState<QrPayload | null>(null);
-  const [nfcOpen, setNfcOpen] = useState(false);
-  const [nfcDocNumber, setNfcDocNumber] = useState('');
-  const [nfcDob, setNfcDob] = useState('');
-  const [nfcExpiry, setNfcExpiry] = useState('');
-  const [nfcStatus, setNfcStatus] = useState<string | null>(null);
-  const [nfcResult, setNfcResult] = useState<NfcCardResult | null>(null);
   const lastScanRef = useRef<{value: string; at: number}>({value: '', at: 0});
+  const mrzRef = useRef<{doc: string; dob: string; expiry: string}>({
+    doc: '',
+    dob: '',
+    expiry: '',
+  });
 
   useEffect(() => {
     if (!hasPermission) {
@@ -62,9 +60,38 @@ export default function App() {
     }
   }, [hasPermission, requestPermission]);
 
+  const captureCccdMrz = useCallback((raw: string) => {
+    const parts = raw.split('|');
+    if (parts.length < 7 || !/^\d{12}$/.test(parts[0].trim())) {
+      return;
+    }
+    const toMrzDate = (ddmmyyyy: string) => {
+      const digits = ddmmyyyy.replace(/\D/g, '');
+      return digits.length === 8
+        ? digits.slice(4) + digits.slice(2, 4) + digits.slice(0, 2)
+        : '';
+    };
+    const dob = toMrzDate(parts[3]);
+    const issue = parts[6].replace(/\D/g, '');
+    let expiry = '';
+    if (dob && issue.length === 8) {
+      const birthYear = Number(dob.slice(0, 2)) + 2000;
+      const issueYear = Number(issue.slice(4));
+      for (const milestone of [25, 40, 60]) {
+        const expiryYear = birthYear + milestone;
+        if (expiryYear > issueYear) {
+          expiry = `${String(expiryYear).slice(2)}${dob.slice(2)}`;
+          break;
+        }
+      }
+    }
+    mrzRef.current = {doc: parts[0].trim(), dob, expiry};
+  }, []);
+
   const showValue = useCallback(async (value: string) => {
     Vibration.vibrate(60);
     setNotice(null);
+    captureCccdMrz(value);
     setCurrent(await parseQrPayload(value));
   }, []);
 
@@ -160,30 +187,46 @@ export default function App() {
     }
   }, [scanImage]);
 
-  const readNfc = useCallback(async () => {
-    const toMrzDate = (value: string) => {
-      const digits = value.replace(/\D/g, '');
-      if (digits.length === 8) {
-        return digits.slice(4) + digits.slice(2, 4) + digits.slice(0, 2);
+  useEffect(() => {
+    let active = true;
+    const loop = async () => {
+      const availability = await getNfcAvailability().catch(() => ({
+        supported: false,
+        enabled: false,
+      }));
+      if (!availability.supported || !availability.enabled) {
+        return;
       }
-      return digits;
+      while (active) {
+        try {
+          const {doc, dob, expiry} = mrzRef.current;
+          const result = await readNfcCard(doc, dob, expiry);
+          if (!active) {
+            return;
+          }
+          Vibration.vibrate(60);
+          setCurrent({
+            type: 'text',
+            raw: result.dg1Mrz || result.uid || '',
+            fields: {
+              ...(result.auth ? {auth: result.auth} : {}),
+              ...(result.paceOids ? {pace: result.paceOids} : {}),
+              ...(result.dg2ImageBytes
+                ? {faceImageBytes: String(result.dg2ImageBytes)}
+                : {}),
+              ...(result.sodSha256 ? {sodSha256: result.sodSha256} : {}),
+            },
+          });
+        } catch {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      }
     };
-    setNfcResult(null);
-    setNfcStatus('Chạm CCCD vào mặt sau điện thoại...');
-    try {
-      const result = await readNfcCard(
-        nfcDocNumber.trim(),
-        toMrzDate(nfcDob),
-        toMrzDate(nfcExpiry),
-      );
-      setNfcResult(result);
-      setNfcStatus('Đọc NFC xong.');
-    } catch (error) {
-      setNfcStatus(
-        error instanceof Error ? error.message : 'Không đọc được NFC.',
-      );
-    }
-  }, [nfcDocNumber, nfcDob, nfcExpiry]);
+    void loop();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openCurrent = useCallback(async () => {
     if (!current) {
@@ -306,50 +349,6 @@ export default function App() {
         </GlassCard>
       ) : null}
 
-      {nfcOpen ? (
-        <GlassCard style={styles.nfcCard}>
-          <View style={styles.resultHeader}>
-            <Text style={styles.typeLabel}>NFC CCCD</Text>
-            <Pressable onPress={() => setNfcOpen(false)}>
-              <Text style={styles.closeText}>✕</Text>
-            </Pressable>
-          </View>
-          <TextInput
-            style={styles.nfcInput}
-            value={nfcDocNumber}
-            onChangeText={setNfcDocNumber}
-            placeholder="Số CCCD"
-            placeholderTextColor="rgba(255,255,255,0.55)"
-            keyboardType="number-pad"
-          />
-          <TextInput
-            style={styles.nfcInput}
-            value={nfcDob}
-            onChangeText={setNfcDob}
-            placeholder="Ngày sinh DD/MM/YYYY"
-            placeholderTextColor="rgba(255,255,255,0.55)"
-            keyboardType="number-pad"
-          />
-          <TextInput
-            style={styles.nfcInput}
-            value={nfcExpiry}
-            onChangeText={setNfcExpiry}
-            placeholder="Ngày hết hạn DD/MM/YYYY"
-            placeholderTextColor="rgba(255,255,255,0.55)"
-            keyboardType="number-pad"
-          />
-          <Pressable style={styles.glassButton} onPress={() => void readNfc()}>
-            <Text style={styles.glassButtonText}>Đọc NFC</Text>
-          </Pressable>
-          {nfcStatus ? <Text style={styles.muted}>{nfcStatus}</Text> : null}
-          {nfcResult ? (
-            <Text style={styles.fieldText} selectable>
-              {JSON.stringify(nfcResult, null, 2)}
-            </Text>
-          ) : null}
-        </GlassCard>
-      ) : null}
-
       <View style={styles.bottomBar}>
         <Pressable style={styles.iconButton} onPress={() => void pickFromGallery()}>
           <Text style={styles.iconText}>🖼</Text>
@@ -357,11 +356,7 @@ export default function App() {
         <Pressable style={styles.shutterButton} onPress={() => void capturePhoto()}>
           <View style={styles.shutterInner} />
         </Pressable>
-        <Pressable
-          style={[styles.iconButton, nfcOpen && styles.iconButtonActive]}
-          onPress={() => setNfcOpen(previous => !previous)}>
-          <Text style={styles.iconText}>NFC</Text>
-        </Pressable>
+        <View style={styles.iconSpacer} />
       </View>
     </View>
   );
@@ -496,22 +491,6 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 140,
-  },
-  nfcCard: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 140,
-    gap: 8,
-  },
-  nfcInput: {
-    color: '#ffffff',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.32)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.10)',
   },
   resultCard: {
     position: 'absolute',
